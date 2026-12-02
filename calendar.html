@@ -92,14 +92,14 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
     <script src="assets/js/firebase-config.js"></script>
     
-    <script src="assets/js/storage.js"></script>
+    <script src="assets/js/database.js"></script>
     <script src="assets/js/utils.js"></script>
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/sidebar.js"></script>
     
     <script>
         document.addEventListener("DOMContentLoaded", () => {
-            if (!ClubAuth.checkRouteGuard(["admin", "vice", "leader", "assistant"])) return;
+            if (!ClubAuth.checkRouteGuard(["admin", "vice", "treasurer", "leader", "assistant"])) return;
 
             const tasks = ClubStorage.getData("club_tasks") || [];
             const events = ClubStorage.getData("club_events") || [];

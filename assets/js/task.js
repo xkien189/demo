@@ -12,6 +12,70 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 });
 
+function canEditTask(task, user, member) {
+    if (!user || !task) return false;
+
+    // 1. Only admin, vice, or leader roles can edit tasks
+    if (!["admin", "vice", "leader"].includes(user.role)) {
+        return false;
+    }
+
+    // 2. Leader can only edit tasks within their own department
+    if (user.role === "leader" && member) {
+        const normalizeDept = (d) => {
+            if (!d) return "";
+            if (d === "ban-truyen-thong") return "Ban Truyền thông";
+            if (d === "ban-su-kien") return "Ban Sự kiện";
+            if (d === "ban-hoc-tap") return "Ban Học tập";
+            if (d === "ban-doi-noi") return "Ban Đối nội";
+            if (d === "ban-doi-ngoai") return "Ban Đối ngoại";
+            return d;
+        };
+        if (normalizeDept(task.department) !== member.department) {
+            return false;
+        }
+    }
+
+    // 3. Determine creator / assigner role level
+    let creatorRole = task.lastModifiedByRole || task.creatorRole || null;
+
+    if (!creatorRole) {
+        const members = ClubStorage.getData("club_members") || [];
+        const users = ClubStorage.getData("club_users") || [];
+        
+        // Search in members list by creatorId
+        const creatorMember = members.find(m => m.id === task.creatorId);
+        if (creatorMember && creatorMember.role) {
+            creatorRole = creatorMember.role;
+        } else {
+            // Search in users list by memberId or username
+            const creatorUser = users.find(u => u.memberId === task.creatorId || u.username.toLowerCase() === (task.creatorId || "").toLowerCase());
+            if (creatorUser && creatorUser.role) {
+                creatorRole = creatorUser.role;
+            }
+        }
+    }
+
+    // Fallback checks for standard legacy IDs or self-creation
+    if (!creatorRole) {
+        if (task.creatorId === "M001" || task.creatorId === "admin") creatorRole = "admin";
+        else if (task.creatorId === "M002" || task.creatorId === "vice") creatorRole = "vice";
+        else if (member && task.creatorId === member.id) creatorRole = user.role;
+        else creatorRole = "admin"; // Default fallback to protect tasks
+    }
+
+    const creatorLevel = ClubAuth.ROLES[creatorRole]?.level || 0;
+    const currentUserLevel = ClubAuth.ROLES[user.role]?.level || 0;
+
+    // Rule: If task was created or assigned by someone with a strictly higher role level,
+    // current user CANNOT edit or delete the task details.
+    if (creatorLevel > currentUserLevel) {
+        return false;
+    }
+
+    return true;
+}
+
 function initTasksListPage() {
     const user = ClubAuth.getCurrentUser();
     const member = ClubAuth.getCurrentMember();
@@ -77,7 +141,7 @@ function renderTasksList() {
         return d;
     };
 
-    if (["admin", "vice"].includes(user.role)) {
+    if (["admin", "vice", "treasurer"].includes(user.role)) {
         allowedTasks = tasks;
     } else if (["leader", "assistant"].includes(user.role) && member) {
         allowedTasks = tasks.filter(t => normalizeDept(t.department) === member.department);
@@ -118,7 +182,7 @@ function renderTasksList() {
             </a>
         `;
 
-        if (["admin", "vice", "leader"].includes(user.role)) {
+        if (canEditTask(t, user, member)) {
             actions += `
                 <a href="task-edit.html?id=${t.id}" class="btn btn-primary btn-sm ms-1" title="Sửa">
                     <i class="bi bi-pencil"></i>
@@ -158,16 +222,22 @@ function renderTasksList() {
 }
 
 window.deleteTask = function(taskId) {
-    ClubUtils.showConfirm(
-        "Xác nhận xóa công việc?",
-        "Thao tác này sẽ xóa vĩnh viễn công việc này khỏi danh sách CLB!",
-        "Xóa",
-        "Hủy"
-    ).then((result) => {
-        if (result.isConfirmed) {
-            let tasks = ClubStorage.getData("club_tasks") || [];
-            const idx = tasks.findIndex(t => t.id === taskId);
-            if (idx !== -1) {
+    const user = ClubAuth.getCurrentUser();
+    const member = ClubAuth.getCurrentMember();
+    let tasks = ClubStorage.getData("club_tasks") || [];
+    const idx = tasks.findIndex(t => t.id === taskId);
+    if (idx !== -1) {
+        if (!canEditTask(tasks[idx], user, member)) {
+            ClubUtils.showAlert("Không có quyền!", "Bạn không có quyền xóa công việc do cấp trên giao!", "error");
+            return;
+        }
+        ClubUtils.showConfirm(
+            "Xác nhận xóa công việc?",
+            "Thao tác này sẽ xóa vĩnh viễn công việc này khỏi danh sách CLB!",
+            "Xóa",
+            "Hủy"
+        ).then((result) => {
+            if (result.isConfirmed) {
                 const title = tasks[idx].title;
                 tasks.splice(idx, 1);
                 ClubStorage.saveData("club_tasks", tasks);
@@ -175,8 +245,8 @@ window.deleteTask = function(taskId) {
                 ClubUtils.showToast("Đã xóa!", "Công việc đã được xóa.", "success");
                 renderTasksList();
             }
-        }
-    });
+        });
+    }
 };
 
 // Details controller
@@ -235,7 +305,7 @@ function initTaskDetailPage() {
     const currentMember = ClubAuth.getCurrentMember();
     
     let actionBtnsHtml = "";
-    if (["admin", "vice", "leader"].includes(user.role)) {
+    if (canEditTask(activeTask, user, currentMember)) {
         actionBtnsHtml += `
             <a href="task-edit.html?id=${activeTask.id}" class="btn btn-primary btn-sm">
                 <i class="bi bi-pencil"></i> Sửa
@@ -527,6 +597,10 @@ function updateActiveTask() {
 // Edit module control logic
 function initTaskEditPage() {
     const user = ClubAuth.getCurrentUser();
+    if (!user || !["admin", "vice", "leader"].includes(user.role)) {
+        window.location.href = "tasks.html";
+        return;
+    }
     const currentMember = ClubAuth.getCurrentMember();
     const params = new URLSearchParams(window.location.search);
     const id = params.get("id");
@@ -568,6 +642,14 @@ function initTaskEditPage() {
             return;
         }
 
+        if (!canEditTask(t, user, currentMember)) {
+            ClubUtils.showAlert("Không có quyền!", "Bạn không có quyền chỉnh sửa nội dung công việc do cấp trên giao!", "error")
+                .then(() => {
+                    window.location.href = "tasks.html";
+                });
+            return;
+        }
+
         document.getElementById("t-title").value = t.title;
         document.getElementById("t-desc").value = t.description;
         document.getElementById("t-dept").value = t.department;
@@ -606,6 +688,10 @@ function initTaskEditPage() {
         if (isEdit) {
             const index = tasksList.findIndex(x => x.id === id);
             if (index !== -1) {
+                if (!canEditTask(tasksList[index], currentUser, currentMember)) {
+                    ClubUtils.showAlert("Không có quyền!", "Bạn không có quyền chỉnh sửa công việc do cấp trên giao!", "error");
+                    return;
+                }
                 tasksList[index] = {
                     ...tasksList[index],
                     title,
@@ -614,7 +700,9 @@ function initTaskEditPage() {
                     assigneeId: assignee,
                     priority,
                     startDate: start,
-                    deadline
+                    deadline,
+                    lastModifiedById: currentUser.memberId || currentUser.username,
+                    lastModifiedByRole: currentUser.role
                 };
                 ClubStorage.saveData("club_tasks", tasksList);
                 ClubUtils.addLog(`Sửa công việc: ${title} (${id})`);
@@ -630,7 +718,10 @@ function initTaskEditPage() {
                 description: desc,
                 department: dept,
                 assigneeId: assignee,
-                creatorId: currentUser.memberId || "M001",
+                creatorId: currentUser.memberId || currentUser.username || "M001",
+                creatorRole: currentUser.role || "admin",
+                lastModifiedById: currentUser.memberId || currentUser.username || "M001",
+                lastModifiedByRole: currentUser.role || "admin",
                 startDate: start,
                 deadline,
                 priority,

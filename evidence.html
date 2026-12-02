@@ -141,13 +141,13 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
     <script src="assets/js/firebase-config.js"></script>
 
-    <script src="assets/js/storage.js"></script>
+    <script src="assets/js/database.js"></script>
     <script src="assets/js/utils.js"></script>
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/sidebar.js"></script>
     <script>
         document.addEventListener("DOMContentLoaded", () => {
-            if (!ClubAuth.checkRouteGuard(["admin", "vice", "leader", "assistant"])) return;
+            if (!ClubAuth.checkRouteGuard(["admin", "vice", "treasurer", "leader", "assistant"])) return;
 
             // Populate dept filter
             const depts = ClubStorage.getData("club_departments") || [];
@@ -192,7 +192,7 @@
             tasks.forEach(task => {
                 // Permission filter
                 let canSee = false;
-                if (["admin", "vice"].includes(user.role)) canSee = true;
+                if (["admin", "vice", "treasurer"].includes(user.role)) canSee = true;
                 else if (["leader", "assistant"].includes(user.role) && currentMember && task.department === currentMember.department) canSee = true;
                 else if (["member", "guest"].includes(user.role) && currentMember && task.assigneeId === currentMember.id) canSee = true;
 

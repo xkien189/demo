@@ -1,6 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
     // Member module route restrictions
-    if (!ClubAuth.checkRouteGuard(["admin", "vice", "leader"])) return;
+    if (!ClubAuth.checkRouteGuard(["admin", "vice", "treasurer", "leader"])) return;
 
     const path = window.location.pathname;
 
@@ -433,13 +433,18 @@ function initMemberDetailPage() {
 
 // Edit Form Logic
 function initMemberEditPage() {
+    const user = ClubAuth.getCurrentUser();
+    if (!user || !["admin", "vice", "leader"].includes(user.role)) {
+        window.location.href = "members.html";
+        return;
+    }
+
     const params = new URLSearchParams(window.location.search);
     const id = params.get("id");
     
     const members = ClubStorage.getData("club_members") || [];
     const isEdit = id !== null;
 
-    const user = ClubAuth.getCurrentUser();
     const currentMember = ClubAuth.getCurrentMember();
 
     if (isEdit && user.role === "leader") {

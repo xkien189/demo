@@ -54,8 +54,20 @@ const ClubAuth = {
     // Asynchronous Hybrid Login (Supports Local/Firestore Users & optional Firebase Auth Email)
     loginAsync: async function(usernameOrEmail, password) {
         // 1. First try local / Cloud Firestore synced users collection
-        const res = this.login(usernameOrEmail, password);
+        let res = this.login(usernameOrEmail, password);
         if (res.success) return res;
+
+        // 1.5. If failed locally, attempt direct fetch from Cloud Firestore (for cold cache or new devices)
+        if (typeof ClubStorage !== "undefined" && typeof ClubStorage.fetchCloudData === "function") {
+            try {
+                await ClubStorage.fetchCloudData("club_users");
+                await ClubStorage.fetchCloudData("club_members");
+                res = this.login(usernameOrEmail, password);
+                if (res.success) return res;
+            } catch (e) {
+                console.warn("Direct Cloud fetch notice:", e);
+            }
+        }
 
         // 2. If user typed an email address and Firebase Auth SDK is available, try Firebase Auth
         if (usernameOrEmail.includes("@") && typeof firebase !== "undefined" && firebase.auth) {
@@ -68,7 +80,7 @@ const ClubAuth = {
                 if (!existingUser) {
                     existingUser = {
                         username: fbUser.email.split('@')[0],
-                        password: password,
+                        password: "FIREBASE_AUTH", // Không lưu plain text password
                         memberId: "FB_" + fbUser.uid.substring(0, 5),
                         role: "member",
                         status: "Active",

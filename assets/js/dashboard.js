@@ -2,7 +2,7 @@
    DASHBOARD.JS – CLB CNTT UHL – Modern Calm & Clean v3
    ================================================================ */
 document.addEventListener("DOMContentLoaded", () => {
-    if (!ClubAuth.checkRouteGuard(["admin", "vice", "leader", "assistant"])) return;
+    if (!ClubAuth.checkRouteGuard(["admin", "vice", "treasurer", "leader", "assistant"])) return;
 
     const user = ClubAuth.getCurrentUser();
     const settings = ClubStorage.getData("club_settings") || {};
@@ -261,14 +261,14 @@ function renderQuickActions() {
     if (!container) return;
 
     const allShortcuts = [
-        { icon: "bi-list-task",       label: "Giao việc",       href: "task-edit.html",   roles: ["admin","vice","leader","assistant"] },
+        { icon: "bi-list-task",       label: "Giao việc",       href: "task-edit.html",   roles: ["admin","vice","leader"] },
         { icon: "bi-person-plus",     label: "Thêm TV",         href: "member-edit.html", roles: ["admin","vice"] },
         { icon: "bi-calendar-plus",   label: "Tạo sự kiện",     href: "events.html",      roles: ["admin","vice","leader"] },
-        { icon: "bi-bell",            label: "Thông báo",       href: "notifications.html", roles: ["admin","vice"] },
+        { icon: "bi-bell",            label: "Thông báo",       href: "notifications.html", roles: ["admin","vice","treasurer","leader","assistant"] },
         { icon: "bi-building",        label: "Quản lý Ban",     href: "departments.html", roles: ["admin","vice"] },
-        { icon: "bi-wallet2",         label: "Quỹ CLB",         href: "funds.html",       roles: ["admin","vice"] },
-        { icon: "bi-folder2-open",    label: "Kho MC",          href: "evidence.html",    roles: ["admin","vice","leader","assistant","member","guest"] },
-        { icon: "bi-calendar3",       label: "Lịch công tác",   href: "calendar.html",    roles: ["admin","vice","leader","assistant","member","guest"] },
+        { icon: "bi-wallet2",         label: "Quỹ CLB",         href: "funds.html",       roles: ["admin","vice","treasurer"] },
+        { icon: "bi-folder2-open",    label: "Kho MC",          href: "evidence.html",    roles: ["admin","vice","treasurer","leader","assistant"] },
+        { icon: "bi-calendar3",       label: "Lịch công tác",   href: "calendar.html",    roles: ["admin","vice","treasurer","leader","assistant"] },
         { icon: "bi-journal-text",    label: "Nhật ký",         href: "logs.html",        roles: ["admin","vice"] },
     ];
 
